@@ -66,6 +66,7 @@ cd /Users/kirancp/vscode/edureka/Module2_Demo_v1.0/demo1_sqlite_filesystem_repor
 /opt/homebrew/bin/python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pip install -r requirements_bedrock.txt
 node --version
 ```
 
