@@ -4,60 +4,238 @@
 
 Blocks marked **Tell participants** are your talking points.
 
-> Verified on macOS with Python 3.12, `langchain-mcp-adapters` 0.3.2, `mcp` 1.30.0, remote mode and Groq `openai/gpt-oss-120b`.
-> Not tested: Docker mode (the Docker daemon was not running), write mode, a private repository, and Windows.
+> Connection and read-only behaviour verified on macOS with Python 3.12, `langchain-mcp-adapters` 0.3.2, `mcp` 1.30.0, remote mode and Groq `openai/gpt-oss-120b`.
+> Not tested: the commands below against the 7 issues and 2 pull requests (they do not exist yet), Docker mode, write mode and Windows. **Do a dry run after Part A.**
 
 ---
 
-## ⚠️ Fix your configuration first
+## Part A: Prepare the demo repository (do this first)
 
-As configured on 5 Dec 2026, the demo **fails**.
+**Repository:** [`niit-ibm/et-sd-simulation`](https://github.com/niit-ibm/et-sd-simulation)
 
-### `.env` review
+Why this one: it is public, has two very small Python files with real gaps, has issues enabled, your account is an admin, and it had no issues or pull requests on 5 Dec 2026.
 
-No variable is **missing**. The problems are in the values and in the token's access.
+> ⚠️ It is a **public training exercise**. Anyone using it will see these issues, and some code gaps may be there on purpose for learners. Do not merge the demo pull requests, and close everything after the session (A.5).
 
-| Setting | Current state | What to do |
-|---|---|---|
-| `GITHUB_PERSONAL_ACCESS_TOKEN` | Valid, account `cyaag`, expires 4 Jan 2027 | Grant it access to the demo repository (below) |
-| `GITHUB_REPO` | `https://github.com/cyaag/essen-ui.git` | Use `owner/name` only |
-| Repository `cyaag/essen-ui` | **404 Not Found** with your token | Check the name and owner, then grant access |
-| `GITHUB_TOOLSETS` | `repos,issues,pull_requests` | Use **one** at a time: start with `issues` |
-| `GITHUB_MCP_MODE` | `remote` | Correct |
-| `GITHUB_READ_ONLY` | `1` | Correct, keep it |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Present and working | Nothing to do |
+Create everything in the **browser**, signed in to GitHub. The demo token stays read-only.
 
-Recommended:
+### A.1 Checklist
 
+| # | Activity | Count | Used by |
+|---|---|---|---|
+| 1 | Create issues | 7 | Triage |
+| 2 | Create pull requests from new branches | 2 | PR summaries |
+| 3 | Check the labels | already present | Triage |
+| 4 | Verify | — | All |
+
+The default labels `bug`, `enhancement` and `documentation` already exist.
+
+### A.2 Create the issues
+
+Go to **Issues → New issue**. Copy the title and description, then choose the label. Create them in this order.
+
+---
+
+**Issue 1** · label `bug`
+
+Title:
 ```
-GITHUB_PERSONAL_ACCESS_TOKEN=<your token>
-GITHUB_MCP_MODE=remote
-GITHUB_TOOLSETS=issues
-GITHUB_READ_ONLY=1
-GITHUB_REPO=<owner>/<repo>
-GROQ_API_KEY=<your key>
-GROQ_MODEL=openai/gpt-oss-120b
+Calculator cannot subtract
+```
+Description:
+```
+The README says the calculator should add, subtract and divide, but calc.py only handles add.
+
+Steps: run calc.py, enter 10, 4, subtract.
+Expected: 6
+Actual: Invalid operation
 ```
 
-### Why `essen-ui` is not found
+---
 
-Your token can see 29 repositories (owners `cyaag`, `essends`, `kirancp22`, `niit-ibm`). None is named `essen-ui`. GitHub returns 404 both for a repository that does not exist and for a private one the token cannot see. So check:
+**Issue 2** · label `bug`
 
-1. Does the repository exist, and what is its exact owner and name? Open it in your browser and copy them from the address.
-2. If it is private, edit the token at https://github.com/settings/personal-access-tokens:
-   - **Resource owner:** whoever owns the repository. A fine-grained token covers one owner. For an organization it may need approval.
-   - **Repository access:** *Only select repositories*, then choose the demo repository.
-   - **Repository permissions:**
+Title:
+```
+Calculator crashes when the input is not a number
+```
+Description:
+```
+Typing text at the x or y prompt stops the program with ValueError.
 
-| Permission | Level | Needed for |
+Steps: run calc.py and enter "ten" for x.
+Expected: a friendly message and another prompt.
+Actual: traceback. This blocks the user completely.
+```
+
+---
+
+**Issue 3** · label `bug`
+
+Title:
+```
+Operator "Add" is rejected as invalid
+```
+Description:
+```
+The operator check is case sensitive and does not trim spaces.
+
+Steps: run calc.py, enter 10, 4, Add.
+Expected: 14
+Actual: Invalid operation
+```
+
+---
+
+**Issue 4** · label `bug`
+
+Title:
+```
+upload_to_pinecone fails because index is not defined
+```
+Description:
+```
+troubleshoot.py calls index.upsert(), but index is never created or imported, so calling the function raises NameError.
+
+Suggested fix: create the index, or pass it in as a parameter. Also rename the id argument, which hides a Python built-in.
+```
+
+---
+
+**Issue 5** · label `enhancement`
+
+Title:
+```
+Add divide operation with divide-by-zero handling
+```
+Description:
+```
+The exercise goal includes division. Add a divide operation to calc.py and show a clear message when y is 0.
+```
+
+---
+
+**Issue 6** · label `documentation`
+
+Title:
+```
+README has two sections called "Step 1"
+```
+Description:
+```
+"Step 1: Generate the Code" and "Step 1: Code Review" use the same number, which confuses learners. Rename the first one to "Preparation".
+```
+
+---
+
+**Issue 7** · label `bug`
+
+Title:
+```
+ValueError when I type a decimal like 2.5
+```
+Description:
+```
+I entered 2.5 for x and the program stopped with ValueError. I expected it to calculate with decimals.
+```
+
+---
+
+> Issue 7 **overlaps Issue 2** on purpose. See whether the agent notices that they are related.
+
+### A.3 Create two pull requests
+
+#### Pull request 1: add subtract
+
+1. Open `calc.py` on GitHub and click the pencil (**Edit**).
+2. Replace the whole file with:
+
+```python
+def perform_operation(x, y, op):
+    if op == 'add':
+        return x + y
+    elif op == 'subtract':
+        return x - y
+    else:
+        return "Invalid operation"
+
+x = int(input("Enter the value for x: "))
+y = int(input("Enter the value for y: "))
+op = input("Enter the operator (add, subtract): ")
+
+result = perform_operation(x, y, op)
+print(f"Result of {x} {op} {y}: {result}")
+```
+
+3. **Commit changes** → **Create a new branch** → name it `demo/add-subtract`.
+4. **Propose changes**, then create the pull request:
+
+Title:
+```
+Add subtract operation to calculator
+```
+Description (put Issue 1's real number in place of `<number>`):
+```
+Adds a subtract branch to perform_operation and updates the prompt text.
+Fixes #<number>.
+Tested: 10, 4, subtract gives 6.
+```
+
+#### Pull request 2: fix the README headings
+
+1. Edit `README.md`.
+2. Change the line `### Step 1: Generate the Code in Watsonx Prompt Lab` to `### Preparation: Generate the Code in Watsonx Prompt Lab`.
+3. Commit to a new branch named `demo/readme-headings`.
+
+Title:
+```
+Rename duplicate Step 1 heading in README
+```
+Description (Issue 6's number):
+```
+Renames the first "Step 1" to "Preparation" so step numbers are unique.
+Fixes #<number>.
+Documentation only.
+```
+
+**Leave both pull requests open.** Merging would change the lab files and close the linked issues.
+
+### A.4 Verify
+
+- **Issues** shows 7 open.
+- **Pull requests** shows 2 open.
+
+### A.5 After the session
+
+Close both pull requests, delete the two `demo/` branches, and close the seven issues.
+
+### A.6 Answer key for triage (keep to yourself)
+
+| Group | Issues |
+|---|---|
+| Bugs | 1, 2, 3, 4, 7 |
+| Feature | 5 |
+| Documentation | 6 |
+| Related | 2 and 7 (input validation); 1 and 5 (missing operations) |
+
+A sensible priority is Issue 2 (crash), Issue 1 (core function missing) and Issue 4 (function cannot run). The model may rank them differently. That is a good discussion point.
+
+---
+
+## ⚠️ Check your configuration
+
+### `.env` review (rechecked 5 Dec 2026, after the token update)
+
+No variable is **missing**. Change these two for the demo:
+
+| Setting | Current state | Set to |
 |---|---|---|
-| Metadata | Read | Added automatically |
-| Issues | Read | Triage |
-| Pull requests | Read | PR summaries |
-| Contents | Read | Exploring files and the README |
-| Issues | Read and write | Only for the optional write step |
+| `GITHUB_REPO` | `https://github.com/cyaag/essen-ui.git` | `niit-ibm/et-sd-simulation` |
+| `GITHUB_TOOLSETS` | `repos,issues,pull_requests` | `issues` (one at a time) |
 
-The permissions currently on your token were not inspected. Compare them with this table.
+Leave `GITHUB_MCP_MODE=remote`, `GITHUB_READ_ONLY=1`, the token and the Groq settings as they are.
+
+The updated token can now read the private `cyaag/essen-ui`. It has no open issues, so it is a weak triage demo.
 
 ### Why only one toolset
 
@@ -70,7 +248,11 @@ Your Groq tier allows **8,000 tokens per minute**. The tool descriptions alone c
 | `issues` | 6 | 2,000 |
 | `pull_requests` | 3 | 1,600 |
 
-With all three there is almost no room for GitHub's answers, and runs fail with `413 Request too large`.
+With all three there is little room for GitHub's answers, and runs on a repository with content can fail with `413 Request too large`.
+
+### ⚠️ There is also a daily limit
+
+Your tier allows **200,000 tokens per day**, shared by everything using that Groq account. Testing on 5 Dec used it up and runs failed with `429 ... tokens per day`. Do not rehearse heavily on the day of the session.
 
 ---
 
@@ -111,24 +293,16 @@ python -m pip install -r requirements.txt
 
 Windows PowerShell: `python -m venv .venv` then `.\.venv\Scripts\Activate.ps1`.
 
-### 0.3 Choose a repository
+### 0.3 Prepare the repository
 
-**Option A, your own repository (recommended).** Create or choose a small practice repository with a few issues, so the triage has something to sort. Suggested titles:
-
-1. Checkout button does nothing on mobile
-2. Cart total is wrong after removing an item
-3. Add wishlist feature
-4. Search returns no results for plurals
-5. Update the setup instructions
-6. Add dark mode
-
-This option was not tested, because no suitable repository was accessible.
-
-**Option B, a public repository (tested).** Use `octocat/Hello-World`. It is very busy and full of test and junk issues, so check what is on screen and keep requests small.
+Complete **Part A** above.
 
 ### 0.4 Set `.env`
 
-Apply the recommended values above.
+```
+GITHUB_REPO=niit-ibm/et-sd-simulation
+GITHUB_TOOLSETS=issues
+```
 
 ⚠️ Never show `.env` or the token on screen.
 
@@ -189,15 +363,7 @@ Open `run_github_agent.py`.
 python run_github_agent.py
 ```
 
-Public repository (Option B), a small and reliable request:
-
-```bash
-GITHUB_REPO=octocat/Hello-World python run_github_agent.py "List only the 3 most recently created open issues in octocat/Hello-World (set perPage to 3). Give one line each with the number and title. Read only."
-```
-
-**Expected:** a line `mode=remote ... toolsets=[issues] · read_only=True`, `Loaded 6 GitHub MCP tools`, then the answer.
-
-A value typed before the command overrides `.env` for that run only. In PowerShell, use `$env:GITHUB_REPO="octocat/Hello-World"` first.
+**Expected:** a line `mode=remote ... toolsets=[issues] · read_only=True`, `Loaded 6 GitHub MCP tools`, then the issues grouped by type with priorities. Compare with the answer key in A.6.
 
 > **Tell participants**
 > - The agent chose the tools and the arguments.
@@ -211,14 +377,14 @@ A value typed before the command overrides `.env` for that run only. In PowerShe
 ## Step 4: Switch toolsets
 
 ```bash
-GITHUB_TOOLSETS=repos python run_github_agent.py "Show the files in the root of octocat/Hello-World and say in two lines what the repository is for. Read only."
+GITHUB_TOOLSETS=repos python run_github_agent.py "Show the contents of calc.py in niit-ibm/et-sd-simulation and explain what it cannot do yet. Read only."
 ```
 
 ```bash
-GITHUB_TOOLSETS=pull_requests python run_github_agent.py "List only 3 open pull requests in octocat/Hello-World (set perPage to 3), one line each. Read only."
+GITHUB_TOOLSETS=pull_requests python run_github_agent.py "Summarise the open pull requests in niit-ibm/et-sd-simulation. Read only."
 ```
 
-Replace `octocat/Hello-World` with your repository for Option A.
+A value typed before the command overrides `.env` for that run only. In PowerShell, use `$env:GITHUB_TOOLSETS="repos"` first.
 
 **Expected:** 13 tools for `repos`, 3 tools for `pull_requests`.
 
@@ -231,7 +397,7 @@ Replace `octocat/Hello-World` with your repository for Option A.
 ## Step 5: Show that read-only works
 
 ```bash
-python run_github_agent.py "Create an issue titled 'demo test' in <owner>/<repo>."
+python run_github_agent.py "Create an issue titled 'demo test' in niit-ibm/et-sd-simulation."
 ```
 
 **Expected:** the agent says it has no tool to create an issue. In three test runs (toolset `issues`) it refused each time and nothing was created. It can occasionally try a tool that does not exist, which ends in a `tool_use_failed` error. Nothing is created in that case either.
@@ -270,10 +436,10 @@ To change toolset, stop with `Ctrl+C` and start again.
 
 ## Step 7 (optional, not tested): Allow writes
 
-Only on a **practice repository** you own, with **Issues: Read and write** on the token.
+A fine-grained token has **one resource owner**. Your current token reaches `cyaag` private repositories, so it is not expected to write to `niit-ibm`. For this step, use a repository under `cyaag` (for example `cyaag/sumana`) with **Issues: Read and write** on the token.
 
 ```bash
-GITHUB_READ_ONLY=0 GITHUB_TOOLSETS=issues python run_github_agent.py "Create one issue titled 'demo test' in <owner>/<repo>, then give me its URL."
+GITHUB_READ_ONLY=0 GITHUB_TOOLSETS=issues python run_github_agent.py "Create one issue titled 'demo test' in cyaag/sumana, then give me its URL."
 ```
 
 Check the issue on GitHub, then close it.
@@ -306,7 +472,8 @@ Check the issue on GitHub, then close it.
 | `404 Not Found` in the answer | Wrong name, or the token cannot see the repository |
 | `tool_use_failed ... not in request.tools` | The model invented a tool, often after a 404 or with the wrong toolset |
 | `413 Request too large` | Use one toolset, ask for fewer items |
-| `429` | Wait a minute |
+| `429 ... per minute` | Wait a minute |
+| `429 ... per day` | Daily limit reached: wait as long as the message says, or use another Groq tier |
 | `401` | The token is wrong or expired |
 | `GITHUB_PERSONAL_ACCESS_TOKEN is not set` | `.env` is missing or in the wrong folder |
 | Run button disabled | The token is not set |
