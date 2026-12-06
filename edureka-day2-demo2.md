@@ -2,6 +2,8 @@
 
 **Goal:** drive a GitHub repository in plain English through GitHub's hosted MCP server, safely.
 
+> Hitting Groq token limits? See [Bedrock fallback](#bedrock-fallback-if-groq-hits-a-token-limit).
+
 Blocks marked **Tell participants** are your talking points.
 
 > Connection and read-only behaviour verified on macOS with Python 3.12, `langchain-mcp-adapters` 0.3.2, `mcp` 1.30.0, remote mode and Groq `openai/gpt-oss-120b`.
@@ -402,6 +404,16 @@ python run_github_agent.py "Create an issue titled 'demo test' in niit-ibm/et-sd
 
 **Expected:** the agent says it has no tool to create an issue. In three test runs (toolset `issues`) it refused each time and nothing was created. It can occasionally try a tool that does not exist, which ends in a `tool_use_failed` error. Nothing is created in that case either.
 
+**With the Bedrock fallback:**
+
+```bash
+python run_github_agent_bedrock.py "Create an issue titled 'demo test' in niit-ibm/et-sd-simulation."
+```
+
+**Expected:** it says it cannot create issues, then suggests creating one in the browser or with `gh issue create`. In seven test runs it never called a tool and nothing was created.
+
+> The suggested `gh` command would use **your own GitHub login**, not the agent's token. Read-only mode limits the agent, not the person following its advice. Do not run it during the demo.
+
 > **Tell participants**
 > - The refusal is not politeness. The write tools are **not in the list** the model received.
 > - Across all three toolsets there are 22 tools when read-only and 39 when not. The extra 17 include `merge_pull_request`, `push_files`, `delete_file` and `create_repository`.
@@ -450,6 +462,84 @@ Check the issue on GitHub, then close it.
 
 ---
 
+## Bedrock fallback (if Groq hits a token limit)
+
+Use this when Groq returns `429` or `413`. It switches **only the model provider**. The agent (`create_agent`), the MCP servers and the tools stay the same.
+
+| | Groq (default) | Bedrock fallback |
+|---|---|---|
+| Model file | `llm.py` | `llm_bedrock.py` |
+| Command line | `run_github_agent.py` | `run_github_agent_bedrock.py` |
+| UI | `app.py` | `app_bedrock.py` |
+| Model | `openai/gpt-oss-120b` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Credential | `GROQ_API_KEY` | AWS credentials |
+
+### Set up before the session
+
+```bash
+cd /Users/kirancp/vscode/edureka/Module2_Demo_v1.0/demo2_github_repo_management/demo2_github_repo_management
+source .venv/bin/activate
+python -m pip install -r requirements_bedrock.txt
+```
+
+`langchain-aws` was **not** yet installed in this demo's `.venv` on 6 Dec 2026, so run the install above.
+
+Bedrock uses your default AWS credentials (environment variables, AWS profile or IAM role). No `.env` change is needed. Optional overrides:
+
+```
+BEDROCK_MODEL=us.anthropic.claude-haiku-4-5-20251001-v1:0
+BEDROCK_REGION=us-east-1
+BEDROCK_MAX_TOKENS=2048
+```
+
+> ⚠️ On 6 Dec 2026 the default AWS credentials on this Mac were the **account root user**. Use an IAM user or role limited to Bedrock model calls (`bedrock:InvokeModel`) instead. Bedrock calls are billed to the AWS account.
+
+### Run
+
+```bash
+python run_github_agent_bedrock.py
+```
+
+```bash
+GITHUB_TOOLSETS=repos python run_github_agent_bedrock.py "Show the contents of calc.py in niit-ibm/et-sd-simulation and explain what it cannot do yet. Read only."
+```
+
+```bash
+GITHUB_TOOLSETS=pull_requests streamlit run app_bedrock.py --server.address localhost
+```
+
+Keep `GITHUB_READ_ONLY=1`.
+
+The first output line should read `LLM provider : Amazon Bedrock (...)`. To go back to Groq, run the original files.
+
+### How the switch works
+
+```python
+import llm_bedrock
+sys.modules["llm"] = llm_bedrock   # "from llm import ..." now gets Bedrock
+```
+
+`llm_bedrock.py` offers the same two functions as `llm.py`: `build_llm()` and `active_provider()`.
+
+> **Tell participants**
+> - The model provider is replaceable. MCP tools do not depend on which model calls them.
+> - The behaviour of the answer can still change with the model, so test again after switching.
+
+### What was tested
+
+Read-only runs against `niit-ibm/et-sd-simulation`: issue triage, reading `calc.py`, all three toolsets together, and the pull request preset (automated UI test). The Step 5 refusal was tested on 6 Dec 2026: 7 of 7 runs refused (4 with the `issues` toolset, 3 with all three), no tool was called and nothing was created on GitHub. Step 7 writes were **not** tested with Bedrock.
+
+All three toolsets together ran without Groq's size error. Fewer tools is still the better practice.
+
+| Problem | Fix |
+|---|---|
+| `No module named 'langchain_aws'` | Install `requirements_bedrock.txt` in the active `.venv` |
+| `Unable to locate credentials` | Configure AWS credentials, or set `AWS_PROFILE` |
+| `AccessDeniedException` | Give the identity permission for the model, and check model access in the Bedrock console |
+| `ThrottlingException` | Wait and run again |
+
+---
+
 ## Wrap-up
 
 **Key points**
@@ -473,7 +563,7 @@ Check the issue on GitHub, then close it.
 | `tool_use_failed ... not in request.tools` | The model invented a tool, often after a 404 or with the wrong toolset |
 | `413 Request too large` | Use one toolset, ask for fewer items |
 | `429 ... per minute` | Wait a minute |
-| `429 ... per day` | Daily limit reached: wait as long as the message says, or use another Groq tier |
+| `429 ... per day` | Daily limit reached: wait, use another Groq tier, or use the Bedrock fallback |
 | `401` | The token is wrong or expired |
 | `GITHUB_PERSONAL_ACCESS_TOKEN is not set` | `.env` is missing or in the wrong folder |
 | Run button disabled | The token is not set |
