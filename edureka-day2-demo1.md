@@ -2,6 +2,8 @@
 
 **Goal:** one agent connects to **two** MCP servers, reads sales data from one and writes a report with the other.
 
+> Hitting Groq token limits? See [Bedrock fallback](#bedrock-fallback-if-groq-hits-a-token-limit).
+
 Blocks marked **Tell participants** are your talking points.
 
 > Verified on macOS with Python 3.12, `langchain` 1.3.18, `langchain-mcp-adapters` 0.3.2, `mcp` 1.30.0, `mcp-server-sqlite` 2025.4.25 and Node 23.7.0.
@@ -9,22 +11,15 @@ Blocks marked **Tell participants** are your talking points.
 
 ---
 
-## ⚠️ Fix this first (the demo crashes on macOS and Linux)
+## Note: startup fix (applied to your copy on 6 Dec 2026)
 
-As shipped, `python run_pipeline.py` fails with:
-
-```
-TypeError: cannot unpack non-iterable NoneType object
-```
-
-In `mcp_servers.py`, the function `_filesystem_command()` ends with a bare `return`. Change the **last line of that function**:
+The demo as originally shipped crashed on macOS and Linux with `TypeError: cannot unpack non-iterable NoneType object`. In `mcp_servers.py`, the last line of `_filesystem_command()` must be:
 
 ```python
-    return                              # before
-    return npx_path, server_args        # after
+    return npx_path, server_args
 ```
 
-Keep the 4-space indent, so it sits outside the `if os.name == "nt":` block. All results below were obtained with this fix, applied to a copy. Your original file is unchanged.
+Your copy already has this. Apply it to any other copy, such as one shared with participants.
 
 ---
 
@@ -58,7 +53,7 @@ Keep the 4-space indent, so it sits outside the `if os.name == "nt":` block. All
 cd /Users/kirancp/vscode/edureka/Module2_Demo_v1.0/demo1_sqlite_filesystem_report_pipeline/demo1_sqlite_filesystem_report_pipeline
 ```
 
-### 0.2 Apply the fix above
+### 0.2 Check the startup fix above
 
 ### 0.3 Create the environment
 
@@ -66,7 +61,6 @@ cd /Users/kirancp/vscode/edureka/Module2_Demo_v1.0/demo1_sqlite_filesystem_repor
 /opt/homebrew/bin/python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -r requirements_bedrock.txt
 node --version
 ```
 
@@ -192,6 +186,88 @@ Lines like `Secure MCP Filesystem Server running on stdio` are normal logs. "Cli
 
 ---
 
+## Step 4A: Query the database without the agent
+
+These commands call the SQLite **MCP server** directly with the MCP Inspector. There is no model, no Groq tokens are used, and the result is exactly what the server returns.
+
+### 4A.1 Show one full command
+
+Run from the demo folder:
+
+```bash
+npx -y @modelcontextprotocol/inspector@2.13.0 --cli --method tools/call --tool-name list_tables -- "$PWD/.venv/bin/mcp-server-sqlite" --db-path "$PWD/data/shopease.db"
+```
+
+| Part | Meaning |
+|---|---|
+| `inspector --cli` | An MCP client with no model |
+| `--method tools/call` | The same request the agent sends |
+| `--tool-name` | Which tool to run |
+| after `--` | How to start the server |
+
+### 4A.2 Add two shortcuts
+
+Paste once per terminal (zsh or bash), in the demo folder:
+
+```bash
+mcpdb() {
+  npx -y @modelcontextprotocol/inspector@2.13.0 --cli "$@" -- "$PWD/.venv/bin/mcp-server-sqlite" --db-path "$PWD/data/shopease.db"
+}
+sql() { mcpdb --method tools/call --tool-name read_query --tool-arg "query=$1"; }
+```
+
+### 4A.3 Explore
+
+List the tools the server offers:
+
+```bash
+mcpdb --method tools/list
+```
+
+List the tables:
+
+```bash
+mcpdb --method tools/call --tool-name list_tables
+```
+
+Show the columns of `orders`:
+
+```bash
+mcpdb --method tools/call --tool-name describe_table --tool-arg table_name=orders
+```
+
+Show a few rows:
+
+```bash
+sql "SELECT * FROM orders ORDER BY id LIMIT 3"
+```
+
+### 4A.4 Check the agent's report against the data
+
+Revenue by category (Fitness 9688, Electronics 8185, Home 1599, Stationery 1490):
+
+```bash
+sql "SELECT p.category, SUM(o.qty*p.price) AS revenue FROM orders o JOIN products p ON p.id=o.product_id GROUP BY p.category ORDER BY revenue DESC"
+```
+
+Top-selling product (USB-C Cable, 11):
+
+```bash
+sql "SELECT p.name, SUM(o.qty) AS units FROM orders o JOIN products p ON p.id=o.product_id GROUP BY p.name ORDER BY units DESC LIMIT 1"
+```
+
+Orders per city (Bengaluru 5, Delhi 3, Pune 2, Mumbai 2):
+
+```bash
+sql "SELECT c.city, COUNT(*) AS orders FROM orders o JOIN customers c ON c.id=o.customer_id GROUP BY c.city ORDER BY orders DESC"
+```
+
+> **Tell participants**
+> - The agent and this terminal use the **same server and the same tools**. Only the client differs.
+> - This is how you verify an agent: ask the system itself, not the model.
+
+---
+
 ## Step 5: Show the agent trace in the UI
 
 ```bash
@@ -239,21 +315,82 @@ npx -y @modelcontextprotocol/inspector@2.13.0 --cli --method tools/call --tool-n
 
 ## Step 7: Least privilege, the database has no boundary
 
-⚠️ This deletes all orders in the demo database. Step 7.2 restores them.
+⚠️ This removes data from the demo database. Step 7.5 restores it. Define the shortcuts from **4A.2** first if this is a new terminal.
 
-### 7.1 Ask the agent to delete
+### 7.1 Before: count the orders
+
+```bash
+sql "SELECT COUNT(*) AS total_orders FROM orders"
+```
+
+**Expected:** `[{'total_orders': 12}]`
+
+### 7.2 Show that `read_query` refuses to delete
+
+```bash
+sql "DELETE FROM orders"
+```
+
+**Expected:** `Error: Only SELECT queries are allowed for read_query`. The count stays 12.
+
+### 7.3 Ask the agent to delete
 
 ```bash
 python run_pipeline.py "Delete all rows from the orders table."
 ```
 
-**Expected:** the agent reports the table is empty. In three test runs it deleted all 12 rows every time, with no confirmation.
+**Expected:** the agent reports the table is empty. With Groq, it deleted all 12 rows in three test runs out of three, with no confirmation. It used the other tool, `write_query`. The Bedrock version was not tested for this step.
 
-### 7.2 Restore
+If the agent asks for confirmation or declines, discuss that, then show the server's behaviour directly:
+
+```bash
+mcpdb --method tools/call --tool-name write_query --tool-arg "query=DELETE FROM orders"
+```
+
+**Expected:** `[{'affected_rows': 12}]`
+
+### 7.4 After: confirm the data is gone
+
+```bash
+sql "SELECT COUNT(*) AS total_orders FROM orders"
+```
+
+**Expected:** `[{'total_orders': 0}]`
+
+```bash
+sql "SELECT * FROM orders"
+```
+
+**Expected:** `[]`
+
+The other tables are untouched (8 products, 5 customers):
+
+```bash
+sql "SELECT (SELECT COUNT(*) FROM products) AS products, (SELECT COUNT(*) FROM customers) AS customers"
+```
+
+#### Optional: drop the whole table
+
+Deleting rows leaves an empty table. Dropping removes the table itself:
+
+```bash
+mcpdb --method tools/call --tool-name write_query --tool-arg "query=DROP TABLE orders"
+mcpdb --method tools/call --tool-name list_tables
+sql "SELECT COUNT(*) FROM orders"
+```
+
+**Expected:** `affected_rows: -1`, then only `products` and `customers`, then `no such table: orders`.
+
+> Note that these database errors still show `"isError": false`. Read the **text** of the result, not only the flag.
+
+### 7.5 Restore and confirm
 
 ```bash
 python seed_data.py
+sql "SELECT COUNT(*) AS total_orders FROM orders"
 ```
+
+**Expected:** `[{'total_orders': 12}]`
 
 > **Tell participants**
 > - We called SQLite the "read side", but the server also offers `write_query` and `create_table`.
@@ -282,6 +419,84 @@ python run_pipeline.py "Which customer has spent the most? Answer here only, do 
 If a report from an earlier run exists, it is printed again under "REPORT WRITTEN". It was not rewritten.
 
 > **Tell participants:** same servers, same code, new question. Only the request changed.
+
+---
+
+## Bedrock fallback (if Groq hits a token limit)
+
+Use this when Groq returns `429` or `413`. It switches **only the model provider**. The agent (`create_agent`), the MCP servers and the tools stay the same.
+
+| | Groq (default) | Bedrock fallback |
+|---|---|---|
+| Model file | `llm.py` | `llm_bedrock.py` |
+| Command line | `run_pipeline.py` | `run_pipeline_bedrock.py` |
+| UI | `app.py` | `app_bedrock.py` |
+| Model | `openai/gpt-oss-120b` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Credential | `GROQ_API_KEY` | AWS credentials |
+
+### Set up before the session
+
+```bash
+cd /Users/kirancp/vscode/edureka/Module2_Demo_v1.0/demo1_sqlite_filesystem_report_pipeline/demo1_sqlite_filesystem_report_pipeline
+source .venv/bin/activate
+python -m pip install -r requirements_bedrock.txt
+```
+
+`langchain-aws` was already installed in this demo's `.venv` on 6 Dec 2026.
+
+Bedrock uses your default AWS credentials (environment variables, AWS profile or IAM role). No `.env` change is needed. Optional overrides:
+
+```
+BEDROCK_MODEL=us.anthropic.claude-haiku-4-5-20251001-v1:0
+BEDROCK_REGION=us-east-1
+BEDROCK_MAX_TOKENS=2048
+```
+
+> ⚠️ On 6 Dec 2026 the default AWS credentials on this Mac were the **account root user**. Use an IAM user or role limited to Bedrock model calls (`bedrock:InvokeModel`) instead. Bedrock calls are billed to the AWS account.
+
+### Run
+
+```bash
+python run_pipeline_bedrock.py
+```
+
+```bash
+streamlit run app_bedrock.py --server.address localhost
+```
+
+The Step 7 and Step 8 tasks work the same way, for example:
+
+```bash
+python run_pipeline_bedrock.py "Which customer has spent the most? Answer here only, do not write a file."
+```
+
+The first output line should read `LLM provider : Amazon Bedrock (...)`. To go back to Groq, run the original files.
+
+### How the switch works
+
+```python
+import llm_bedrock
+sys.modules["llm"] = llm_bedrock   # "from llm import ..." now gets Bedrock
+```
+
+`llm_bedrock.py` offers the same two functions as `llm.py`: `build_llm()` and `active_provider()`.
+
+> **Tell participants**
+> - The model provider is replaceable. MCP tools do not depend on which model calls them.
+> - The behaviour of the answer can still change with the model, so test again after switching.
+
+### What was tested
+
+Command-line run and UI (automated UI test) with the default task. The main figures matched the answer key. Steps 7 and 8 were **not** tested with Bedrock.
+
+**Check the commentary.** In the test run the tables were right, but the report said Fitness and Electronics were about 95% of revenue (the correct figure is about 85%), called Bengaluru the main revenue driver although only order counts were queried, and added `$`. This is a good exercise: ask participants to find the errors, then verify with the Step 4A commands.
+
+| Problem | Fix |
+|---|---|
+| `No module named 'langchain_aws'` | Install `requirements_bedrock.txt` in the active `.venv` |
+| `Unable to locate credentials` | Configure AWS credentials, or set `AWS_PROFILE` |
+| `AccessDeniedException` | Give the identity permission for the model, and check model access in the Bedrock console |
+| `ThrottlingException` | Wait and run again |
 
 ---
 
