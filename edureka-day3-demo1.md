@@ -59,6 +59,18 @@ python -m pip install -r requirements.txt
 
 Windows PowerShell: `python -m venv .venv` then `.\.venv\Scripts\Activate.ps1`.
 
+Python **3.11 or newer** is needed. The LangChain packages do not support 3.10.
+
+**Using `uv` instead (optional):** `pyproject.toml` and `uv.lock` hold the same dependencies as `requirements.txt`. Skip the commands above, and in every terminal replace `python` with `uv run python`:
+
+```bash
+uv run python math_agent.py
+uv run python writer_agent.py
+uv run python client.py "What is 15% of 240?"
+```
+
+For the Bedrock fallback, add `--extra bedrock`, for example `uv run --extra bedrock python math_agent_bedrock.py`. The first run creates `.venv` and installs everything. Tested on 11 Dec 2026: both agents started and the client discovered them. The model calls were tested with `pip` only.
+
 ### 0.3 Add your key to `.env`
 
 ```
@@ -420,6 +432,8 @@ source .venv/bin/activate
 python -m pip install -r requirements_bedrock.txt
 ```
 
+With `uv` you need no install step: add `--extra bedrock` to each `uv run` command (see Step 0.2).
+
 Bedrock uses your default AWS credentials (environment variables, AWS profile or IAM role). No `.env` change and no Groq key are needed. Optional overrides:
 
 ```
@@ -542,4 +556,4 @@ Stop both agents with `Ctrl+C`.
 | `No module named 'a2a'` | Activate `.venv` in that terminal |
 | `429` or `413` from Groq | Wait a minute, or use the [Bedrock fallback](#bedrock-fallback-if-groq-hits-a-token-limit) |
 
-**Differences from `Readme.md`:** it is written for Windows, creates a new `demo3-a2a-agents` folder (not needed, use the existing one), and suggests copying `.env` from `..\demo1-minimal-mcp-server`, which is not next to this folder.
+**Differences from `Readme.md`:** it is written for Windows, creates a new `demo3-a2a-agents` folder (not needed, use the existing one), and suggests copying `.env` from `..\demo1-minimal-mcp-server`, which is not next to this folder. It also has Bedrock fallback and `uv` sections, added on 11 Dec 2026, and now says Python 3.11 or newer.
