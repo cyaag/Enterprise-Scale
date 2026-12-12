@@ -278,7 +278,79 @@ python client.py --all "Explain what an API is in one sentence."
 In test runs the router chose as expected in 3 of 3 tries for each of these: `What is 15% of 240?`, `Solve 3x + 5 = 20`, a rewrite request, and a summary containing numbers.
 
 ---
+### 7.4 Optional Math Agent executions
+**Powerful Math Agent**
 
+```bash
+  Warm-up (equations)
+     
+  ┌─────────────────────────┬─────────────────┐
+  │         Prompt          │     Answer      │
+  ├─────────────────────────┼─────────────────┤
+  │ Solve 3x + 5 = 20       │ x = 5           │
+  ├─────────────────────────┼─────────────────┤
+  │ Solve 2(x - 4) = 3x + 1 │ x = -9          │
+  ├─────────────────────────┼─────────────────┤
+  │ Solve |2x - 3| = 7      │ x = 5 or x = -2 │
+  ├─────────────────────────┼─────────────────┤
+  │ Solve 4x - 7 > 9        │ x > 4           │
+  └─────────────────────────┴─────────────────┘
+
+  Quadratics and factoring
+
+  ┌────────────────────────────┬───────────────────┐
+  │           Prompt           │      Answer       │
+  ├────────────────────────────┼───────────────────┤
+  │ Solve x^2 - 5x + 6 = 0     │ x = 2 or x = 3    │
+  ├────────────────────────────┼───────────────────┤
+  │ Solve 2x^2 + 3x - 2 = 0    │ x = 0.5 or x = -2 │
+  ├────────────────────────────┼───────────────────┤
+  │ Factor x^2 - 9             │ (x - 3)(x + 3)    │
+  ├────────────────────────────┼───────────────────┤
+  │ Simplify (x^2 - 4)/(x - 2) │ x + 2, with x ≠ 2 │
+  └────────────────────────────┴───────────────────┘
+
+  Systems and word problems
+
+  ┌───────────────────────────────────┬───────────┐
+  │              Prompt               │  Answer   │
+  ├───────────────────────────────────┼───────────┤
+  │ Solve the system: x + y = 10 and  │ x = 7, y  │
+  │ x - y = 4                         │ = 3       │
+  ├───────────────────────────────────┼───────────┤
+  │ The sum of two consecutive        │ 20 and 21 │
+  │ integers is 41. What are they?    │           │
+  ├───────────────────────────────────┼───────────┤
+  │ A rectangle's length is 3 more    │ width 5,  │
+  │ than twice its width, and its     │ length 13 │
+  │ perimeter is 36. Find both sides. │           │
+  ├───────────────────────────────────┼───────────┤
+  │ A train travels 60 km/h for 2.5   │           │
+  │ hours, then 80 km/h for 1.5       │ 270 km    │
+  │ hours. What is the total          │           │
+  │ distance?                         │           │
+  └───────────────────────────────────┴───────────┘
+
+  Good for discussion
+  - Solve 2x + 3 = 2x + 7 has no solution. Check
+    whether the model says so or invents an x.
+  - Solve x + 1 = x + 1 has infinitely many solutions.
+  - Solve x^2 + 4 = 0 has no real solutions (x = ±2i
+    in complex numbers). The answer depends on whether
+    the model assumes real or complex numbers.
+
+  For the routing demo (Module 3)
+  - Every prompt above should print Router chose: Math
+    Agent.
+  - python client.py --all "Solve 3x + 5 = 20" sends
+    the same problem to both agents. Compare the
+    step-by-step Math Agent with the Writer Agent,
+    which is told to answer in at most 3 sentences.
+  - Mix in Rewrite more clearly: the solution of the 
+    equation is found by moving terms to see the
+    router switch to the Writer Agent.
+```
+    
 ## Step 8: Look inside the protocol
 
 ### 8.1 Call an agent with no client library
