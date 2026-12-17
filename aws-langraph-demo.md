@@ -35,7 +35,7 @@ Nothing in this package contains a credential. Never paste one into a file here.
   source .venv/bin/activate
   which python3          # should now end in
   kaf-aws-demo/.venv/bin/python3
-  cd infra
+
 ```
 ## Part 1 · Zero-cost rehearsal on your laptop
 
