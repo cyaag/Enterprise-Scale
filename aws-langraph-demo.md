@@ -30,7 +30,13 @@ Kyndryl Agentic Framework (KAF) MCP servers (cluster, document search, reports) 
 | `alarm_email` (optional) | cdk context | Alarm notifications. |
 
 Nothing in this package contains a credential. Never paste one into a file here.
-
+```bash
+ cd /Users/kirancp/vscode/niit/kaf-bootcamp/kaf-aws-demo
+  source .venv/bin/activate
+  which python3          # should now end in
+  kaf-aws-demo/.venv/bin/python3
+  cd infra
+```
 ## Part 1 · Zero-cost rehearsal on your laptop
 
 Uses a scripted fake model and stub tools. **No AWS and no Bedrock calls.** Real OPA, real policy, real approvals.
